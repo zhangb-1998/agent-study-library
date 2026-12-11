@@ -1,52 +1,42 @@
-# Agent Study Library
+# Agent 学习仓 — 技术解析文档
 
-个人 AI Agent 学习代码库。用 **git submodule** 引用外部优秀开源项目——主仓只存引用（URL + commit），代码本体从原项目拉取，不复制、不改写、不占主仓体积。
+8 份文档，全部基于本地快照的**真实源码**编写：每个类名、函数、路径都能在对应 commit 上复核。标注【待核】的位置表示本地快照里查不到（例如 GitHub star 数），不猜。
 
-## 已引用项目
+## 怎么读这份东西
 
-| 目录 | 项目 | star | 看什么 |
-|---|---|---|---|
-| `openai-agents-python` | openai/openai-agents-python | 30k | Agent / Handoff / Guardrail / Session 四个核心抽象，最轻量 |
-| `langgraph` | langchain-ai/langgraph | 44k | 状态机编排、checkpoint、中断与恢复 |
-| `generative_agents` | joonspk-research/generative_agents | 22k | 记忆流 / 反思 / 规划，Agent 记忆设计的源头 |
-| `TradingAgents` | TauricResearch/TradingAgents | - | 多角色辩论式决策架构 |
-| `storm` | stanford-oval/storm | 31k | 多视角提问 + 大纲驱动的知识策展 |
-| `gpt-researcher` | assafelovic/gpt-researcher | 30k | 研究 pipeline 的阶段拆分 |
-| `LightRAG` | HKUDS/LightRAG | 40k | 图谱 RAG 轻量实现 |
-| `ChatDev` | OpenBMB/ChatDev | 35k | SOP 驱动的多智能体协作 |
+代码本体不在这份仓库里（主仓库只有引用指针）。这边是「地图 + 说明书」：先读每篇的 **核心架构** 与 **关键抽象** 两节建立结构感，再照 **阅读路径** 一节的顺序去代码库逐个精读。
 
-## 使用
+路径格式是 `路径:行号`。行号会漂移，所以每条都**同时给了附近的函数或类名**——搜名字比搜行号稳。
 
-```bash
-# 首次克隆（含子模块）
-git clone --recurse-submodules <你的仓库地址>
+## 推荐阅读顺序
 
-# 已克隆但子模块为空时
-git submodule update --init --recursive
+| # | 项目 | 主要学什么 | 代码规模 | 难度 |
+| --- | --- | --- | --- | --- |
+| 1 | [openai-agents-python](./openai-agents-python.md) | Agent 最小循环长什么样：一个 `while True` 跑完一切 | 476k 行 | 低 |
+| 2 | [langgraph](./langgraph.md) | 编排层范式：BSP 超步 + 通道版本号 + checkpointer | 204k 行 | 中 |
+| 3 | [LightRAG](./LightRAG.md) | RAG 工程落地：级联队列、四种存储抽象、六种检索模式 | 443k 行 | 中 |
+| 4 | [gpt-researcher](./gpt-researcher.md) | 端到端应用怎么组织：编排者、并发、上下文压缩 | 51k 行 | 中 |
+| 5 | [storm](./storm.md) | 多阶段流水线 + DSPy 写法，前 LangChain 时代的代表作 | 14k 行 | 中 |
+| 6 | [ChatDev](./ChatDev.md) | 多角色协作。注意本地是 2.0（DevAll），论文的 ChatChain 已不存在 | 32k 行 | 高 |
+| 7 | [TradingAgents](./TradingAgents.md) | 防幻觉工程：私有子图隔离、point-in-time 裁剪、失败显式化 | 29k 行 | 中 |
+| 8 | [generative_agents](./generative_agents.md) | 认知闭环原型：记忆流 + 反思 + 计划。2023 年 8 月后冻结，建议读不跑 | 12k 行 | 高 |
 
-# 更新某个子模块到上游最新
-cd langgraph && git fetch && git checkout main && git pull
-cd .. && git add langgraph && git commit -m "update langgraph"
-```
+## 几条跨项目的结论
 
-子模块默认处于 detached HEAD，不要直接在里面改代码；要改就 fork 后换 URL。
+1. **编排模式只有三款**：单 while 循环（openai-agents）、显式图加超步（langgraph、TradingAgents）、级联队列（LightRAG）。其余框架都是这三种的变体。
 
-## 分支约定
+2. **「多角色」不等于多 Agent**。ChatDev 2.0 里角色只是 YAML 中的 prompt 节点，真正的并行隔离要看 TradingAgents 的私有子图。
 
-- AI 侧（WorkBuddy）的所有改动一律推 `ai/YYYYMMDD-<内容>` 分支，**不直接推主分支**
-- 仓库 owner 审核后自行合并到主分支；审核不通过直接删分支即可
-- 主分支保持 owner 亲手提交的内容
+3. **持久化是最被低估的一环**。langgraph 把 checkpointer 做成可插拔契约，还配了一致性测试套件 `libs/checkpoint-conformance`——目前最值得抄的做法。
 
-## 配套资料
+4. **论文和实际仓库经常不是一回事**。ChatDev、TradingAgents、storm 三个项目的代码都已大幅偏离原论文，读之前先看文档里记录的 commit 与版本。
 
-- 飞书「AI大模型资料库」离线副本：Skill `llm-study-kb`（78 篇 / 89 万字）
-- 案例 ↔ 项目对照表：`outputs/GitHub项目对照清单_V1.md`
+5. **冻结的项目照样有读的价值**。generative_agents 的记忆三项加权（`reverie/backend_server/retrieve.py` 里的 `gw=[0.5,3,2]`）至今仍是记忆检索的参考实现。
 
-## 建议阅读顺序
+## 代码在哪
 
-1. openai-agents-python（先把抽象搞清）
-2. langgraph（编排怎么落地）
-3. generative_agents（记忆与规划的经典设计）
-4. TradingAgents（多角色协作）
-5. storm / gpt-researcher（研究类 pipeline）
-6. LightRAG → ChatDev（RAG 进阶与 SOP 协作）
+八份文档各自记录了快照 commit。学习时按项目 README 的安装说明克隆，或直接在 GitHub 上按相对路径打开阅读——文档里的所有路径都是相对项目根目录的。
+
+## 免责
+
+文档针对**特定 commit 快照**写成，框架迭代很快。发现有对不上的地方，以代码为准。

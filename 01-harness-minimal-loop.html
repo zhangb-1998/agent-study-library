@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hermes 第一阶段：最小 Harness 闭环</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f7fb; color: #1f2937; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; line-height: 1.75; }
+    main { max-width: 900px; margin: 32px auto; padding: 40px 48px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px; }
+    h1 { margin-top: 0; color: #111827; font-size: 30px; line-height: 1.35; }
+    h2 { margin-top: 34px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; color: #1d4ed8; font-size: 21px; }
+    code { padding: 2px 6px; background: #f1f5f9; border-radius: 5px; color: #be3455; font-family: Consolas, "Courier New", monospace; }
+    pre { overflow-x: auto; padding: 18px 20px; background: #0f172a; color: #e2e8f0; border-radius: 10px; line-height: 1.6; }
+    pre code { padding: 0; background: transparent; color: inherit; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 11px 12px; border: 1px solid #dbe2ea; text-align: left; vertical-align: top; }
+    th { background: #eff6ff; color: #1e3a8a; }
+    .note { padding: 14px 18px; background: #eff6ff; border-left: 4px solid #3b82f6; border-radius: 6px; }
+    .path { color: #475569; font-size: 13px; word-break: break-all; }
+    @media (max-width: 720px) { main { margin: 0; padding: 24px 20px; border: 0; border-radius: 0; } h1 { font-size: 25px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hermes 第一阶段：最小 Harness 闭环</h1>
+    <p class="path">源文件：C:\wamp\www\..OTHER\study\learning\01-harness-minimal-loop.md</p>
+
+    <h2>目标</h2>
+    <p>先跑通「输入 → Agent → 模型适配层 → 输出」，不急着接飞书、GitHub 或复杂 UI。</p>
+
+    <h2>当前结构</h2>
+    <pre><code>CLI 输入
+  → HermesAgent
+    → 组装 system prompt 与会话历史
+    → LLMClient.chat()
+      → MockLLM 或 OpenAICompatibleLLM
+    → 保存本轮回答
+  → CLI 输出</code></pre>
+
+    <h2>各层职责</h2>
+    <table>
+      <thead><tr><th>层</th><th>文件</th><th>职责</th></tr></thead>
+      <tbody>
+        <tr><td>入口</td><td><code>src/index.ts</code></td><td>读取输入、打印结果、处理 <code>/reset</code> 和 <code>/exit</code></td></tr>
+        <tr><td>Agent</td><td><code>src/agent/agent.ts</code></td><td>维护短期会话、组织消息、执行失败回滚</td></tr>
+        <tr><td>配置</td><td><code>src/config/env.ts</code></td><td>读取并校验环境变量</td></tr>
+        <tr><td>模型接口</td><td><code>src/llm/types.ts</code></td><td>约束不同模型提供方的统一调用方式</td></tr>
+        <tr><td>Mock 模型</td><td><code>src/llm/mock.ts</code></td><td>无 API Key 时验证程序链路</td></tr>
+        <tr><td>真实模型</td><td><code>src/llm/openai-compatible.ts</code></td><td>调用 OpenAI 兼容的 Chat Completions API</td></tr>
+      </tbody>
+    </table>
+
+    <h2>运行</h2>
+    <pre><code>cd C:/wamp/www/..OTHER/study/Hermes
+npm install
+npm run dev</code></pre>
+    <p>也可以使用 <code>pnpm install</code> 和 <code>pnpm dev</code》。当前机器的 pnpm 安装被沙箱安全策略拦截，因此首次初始化改用 npm。</p>
+    <p class="note">默认使用 Mock，不会请求外部模型，也不会产生费用。</p>
+
+    <h2>切换真实模型</h2>
+    <p>复制 <code>.env.example</code> 为 <code>.env</code>，填写：</p>
+    <pre><code>LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_API_KEY=你的密钥
+LLM_MODEL=deepseek-chat</code></pre>
+    <p><code>.env</code> 已被 Git 忽略，不要提交密钥。</p>
+
+    <h2>本阶段需要理解的概念</h2>
+    <ul>
+      <li>LLM 只负责根据消息生成下一段文本。</li>
+      <li>Harness 是模型外部的执行环境，负责状态、工具、权限、错误处理和反馈。</li>
+      <li>当前 <code>HermesAgent</code> 保存的是短期会话历史，不是长期记忆。</li>
+      <li><code>LLMClient</code> 是适配器接口，可以避免业务代码绑定某一家模型。</li>
+      <li>当前还没有工具调用，因此它只是最小 Agent 主循环，不是完整 Harness。</li>
+    </ul>
+
+    <h2>下一阶段</h2>
+    <p>接入飞书机器人：将 CLI 输入替换为飞书消息事件，再将 Agent 回复发送回飞书。飞书接入完成后再增加 GitHub 只读工具，避免一次引入过多故障点。</p>
+  </main>
+</body>
+</html>
